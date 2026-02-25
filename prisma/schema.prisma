@@ -1,0 +1,144 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Plano {
+  id        String   @id @default(cuid())
+  nome      String   @unique
+  preco     Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  empresas Empresa[]
+
+  @@map("planos")
+}
+
+model Empresa {
+  id                  String   @id @default(cuid())
+  nome                String
+  cnpj                String?  @unique
+  limite_veiculos     Int      @default(1)
+  status              String   @default("trial") // ativo, bloqueado, trial
+  data_expiracao_trial DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  planoId String
+  plano   Plano  @relation(fields: [planoId], references: [id])
+
+  usuarios  Usuario[]
+  veiculos  Veiculo[]
+  entregas  Entrega[]
+
+  @@map("empresas")
+}
+
+model Usuario {
+  id        String   @id @default(cuid())
+  nome      String
+  email     String   @unique
+  senha     String
+  whatsapp  String?
+  role      String   @default("motorista") // admin, motorista
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id])
+
+  entregas  Entrega[]
+  pushSubscriptions PushSubscription[]
+
+  @@map("usuarios")
+}
+
+model PushSubscription {
+  id          String   @id @default(cuid())
+  endpoint    String   @unique
+  p256dh      String
+  auth        String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  userId String
+  user   Usuario @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("push_subscriptions")
+}
+
+model Veiculo {
+  id        String   @id @default(cuid())
+  marca     String
+  modelo    String
+  placa     String   @unique
+  ano       Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id])
+
+  entregas  Entrega[]
+
+  @@map("veiculos")
+}
+
+model Entrega {
+  id                String   @id @default(cuid())
+  nota_fiscal       String
+  cliente           String
+  endereco          String
+  km_inicial        Float?
+  km_final          Float?
+  gasto_combustivel Float?
+  gasto_pedagio     Float?
+  custo_viagem      Float?   @default(0)
+  status            String   @default("nao_iniciada") // nao_iniciada, em_andamento, finalizada
+  foto_url          String?
+  assinatura        String?  // Base64 signature
+  latitude          Float?
+  longitude         Float?
+  data_entrega      DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  empresaId   String
+  empresa     Empresa  @relation(fields: [empresaId], references: [id])
+  motoristaId String
+  motorista   Usuario  @relation(fields: [motoristaId], references: [id])
+  veiculoId   String
+  veiculo     Veiculo  @relation(fields: [veiculoId], references: [id])
+
+  checklist Checklist?
+
+  @@map("entregas")
+}
+
+model Checklist {
+  id             String   @id @default(cuid())
+  pneus          String   @default("bom")
+  pintura        String   @default("bom")
+  oleo_agua      String   @default("bom")
+  freios         String   @default("bom")
+  limpeza        String   @default("bom")
+  farois         String   @default("bom")
+  lanternas      String   @default("bom")
+  vidros         String   @default("bom")
+  observacoes    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  entregaId String  @unique
+  entrega   Entrega @relation(fields: [entregaId], references: [id], onDelete: Cascade)
+
+  @@map("checklists")
+}
